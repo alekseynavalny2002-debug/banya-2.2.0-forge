@@ -53,9 +53,9 @@ public class BanyaItem extends Item {
     }
 
     private static boolean hasRoom(Level level, BlockPos origin, Direction forward) {
-        // Проверка зоны 7 в ширину (right от -3 до 3), 6 в высоту (up от 0 до 5), 9 в глубину (depth от 0 до 8)
-        for (int right = -3; right <= 3; right++) {
-            for (int up = 0; up <= 5; up++) {
+        // Проверка места: 8 в ширину (right: -3..4), 7 в высоту (up: 0..6 с учётом трубы), 9 в глубину (depth: 0..8 с козырьком)
+        for (int right = -3; right <= 4; right++) {
+            for (int up = 0; up <= 6; up++) {
                 for (int depth = 0; depth <= 8; depth++) {
                     BlockPos pos = at(origin, forward, right, up, depth);
                     if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).canBeReplaced()) {
@@ -68,44 +68,33 @@ public class BanyaItem extends Item {
     }
 
     private static void build(Level level, BlockPos origin, Direction forward) {
-        Direction leftDir = forward.getCounterClockWise();
-        Direction rightDir = forward.getClockWise();
-
         Map<Character, BlockState> palette = new HashMap<>();
         palette.put(' ', Blocks.AIR.defaultBlockState());
-        palette.put('C', Blocks.COBBLESTONE.defaultBlockState());
-        palette.put('W', Blocks.SPRUCE_PLANKS.defaultBlockState());
-        palette.put('L', Blocks.SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y));
-        palette.put('F', Blocks.SPRUCE_FENCE.defaultBlockState());
-        palette.put('G', Blocks.GLASS_PANE.defaultBlockState());
-        palette.put('B', Blocks.BRICKS.defaultBlockState());
-        palette.put('O', Blocks.OAK_PLANKS.defaultBlockState());
+        palette.put('B', Blocks.STONE_BRICKS.defaultBlockState()); // Основание из каменного кирпича
+        palette.put('W', Blocks.SPRUCE_PLANKS.defaultBlockState()); // Стены из еловых досок
+        palette.put('L', Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState()
+                .setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y)); // Опоры из обтёсанного елового бревна
+        palette.put('R', Blocks.DARK_OAK_PLANKS.defaultBlockState()); // Крыша из тёмного дуба (обод)
+        palette.put('r', Blocks.DARK_OAK_SLAB.defaultBlockState()); // Крыша из тёмного дуба (центр)
+        palette.put('G', Blocks.GLASS_PANE.defaultBlockState()); // Одно окно внутри
+        palette.put('S', Blocks.SPRUCE_SLAB.defaultBlockState()); // Две полки из полублоков по бокам
+        palette.put('I', Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true)); // Фонарик сверху
+        palette.put('C', Blocks.STONE_BRICK_WALL.defaultBlockState()); // Дымоход из оград из каменного кирпича
+        palette.put('F', Blocks.DARK_OAK_FENCE.defaultBlockState()); // Опоры козырька
 
-        // Ваша печка из мода, повёрнутая лицом в центр парилки
+        // Банная печка из вашего мода, повёрнутая лицом к входу
         palette.put('P', Banya.STOVE.get().defaultBlockState()
-                .setValue(StoveBlock.FACING, rightDir));
+                .setValue(StoveBlock.FACING, forward.getOpposite()));
 
-        // Фонари под потолком
-        palette.put('I', Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-
-        // Скаты двускатной крыши
-        palette.put('1', Blocks.SPRUCE_STAIRS.defaultBlockState()
-                .setValue(StairBlock.FACING, rightDir)
-                .setValue(StairBlock.HALF, Half.BOTTOM));
-        palette.put('2', Blocks.SPRUCE_STAIRS.defaultBlockState()
-                .setValue(StairBlock.FACING, leftDir)
-                .setValue(StairBlock.HALF, Half.BOTTOM));
-        palette.put('T', Blocks.SPRUCE_SLAB.defaultBlockState());
-
-        // Полки в парилке и ступенька на крыльцо
-        palette.put('S', Blocks.OAK_STAIRS.defaultBlockState()
-                .setValue(StairBlock.FACING, leftDir)
-                .setValue(StairBlock.HALF, Half.BOTTOM));
-        palette.put('E', Blocks.COBBLESTONE_STAIRS.defaultBlockState()
+        // Козырёк и ступенька у двери
+        palette.put('V', Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, forward.getOpposite())
+                .setValue(StairBlock.HALF, Half.TOP));
+        palette.put('E', Blocks.STONE_BRICK_STAIRS.defaultBlockState()
                 .setValue(StairBlock.FACING, forward)
                 .setValue(StairBlock.HALF, Half.BOTTOM));
 
-        // Входная и внутренняя двери
+        // Еловая дверь (нижняя и верхняя половинки)
         palette.put('d', Blocks.SPRUCE_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, forward)
                 .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER)
@@ -115,79 +104,91 @@ public class BanyaItem extends Item {
                 .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)
                 .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT));
 
-        // Слои снизу вверх (width = 7 [right: -3..3], height = 6 [up: 0..5], depth = 9 [depth: 0..8])
+        // Слои снизу вверх: коробка 8x8 (depth 1..8) и высота 5 блоков (Y = 0..4) + выход трубы на Y = 5..6
         String[][] layers = {
-            // Слой Y = 0 (Фундамент и пол)
+            // Слой Y = 0 (Основание 8x8 из каменного кирпича + ступенька у входа)
             {
-                "   E   ",
-                " LFFFL ",
-                " LFFFL ",
-                "LCCCCCL",
-                "CCCCCCC",
-                "CCCCCCC",
-                "LCCCCCL",
-                "CCCCCCC",
-                "LCCCCCL"
+                "   EE   ",
+                "BBBBBBBB",
+                "BBBBBBBB",
+                "BBBBBBBB",
+                "BBBBBBBB",
+                "BBBBBBBB",
+                "BBBBBBBB",
+                "BBBBBBBB",
+                "BBBBBBBB"
             },
-            // Слой Y = 1 (Стены, двери, печка и полки)
+            // Слой Y = 1 (Стены, опоры, дверь, 2 полки по бокам, банная печка у дальней стены)
             {
-                "       ",
-                " F   F ",
-                " F   F ",
-                "LWWdWWL",
-                "W     W",
-                "W     W",
-                "LWWdWWL",
-                "WP   SW",
-                "LWWWWWL"
+                "  F  F  ",
+                "LWWdWWWL",
+                "WS    SW",
+                "WS    SW",
+                "WS    SW",
+                "WS    SW",
+                "W      W",
+                "W  P   W",
+                "LWWWWWWL"
             },
-            // Слой Y = 2 (Стены, верх дверей, окна)
+            // Слой Y = 2 (Стены, опоры, верх двери, 1 окно справа, начало дымохода прямо над печкой)
             {
-                "       ",
-                "       ",
-                "       ",
-                "LWWDWWL",
-                "G     G",
-                "W     W",
-                "LWWDWWL",
-                "WB    W",
-                "LWWGWWL"
+                "  F  F  ",
+                "LWWDWWWL",
+                "W      W",
+                "W      W",
+                "W      G",
+                "W      W",
+                "W      W",
+                "W  C   W",
+                "LWWWWWWL"
             },
-            // Слой Y = 3 (Потолок и фонари)
+            // Слой Y = 3 (Верх стен, опоры, козырёк у двери, фонарик сверху, дымоход)
             {
-                "       ",
-                " LFFFL ",
-                " L   L ",
-                "LWWWWWL",
-                "W  I  W",
-                "W     W",
-                "LWWWWWL",
-                "WB I  W",
-                "LWWWWWL"
+                "  VVVV  ",
+                "LWWWWWWL",
+                "W      W",
+                "W      W",
+                "W  I   W",
+                "W      W",
+                "W      W",
+                "W  C   W",
+                "LWWWWWWL"
             },
-            // Слой Y = 4 (Нижний ярус крыши)
+            // Слой Y = 4 (Крыша из тёмного дуба, сквозь которую проходит дымоход)
             {
-                "1     2",
-                "1OOOOO2",
-                "1OOOOO2",
-                "1OOOOO2",
-                "1OOOOO2",
-                "1OOOOO2",
-                "1OOOOO2",
-                "1BOOOO2",
-                "1OOOOO2"
+                "        ",
+                "RRRRRRRR",
+                "RrrrrrrR",
+                "RrrrrrrR",
+                "RrrrrrrR",
+                "RrrrrrrR",
+                "RrrrrrrR",
+                "RrrCrrrR",
+                "RRRRRRRR"
             },
-            // Слой Y = 5 (Верхний ярус крыши, конёк и труба)
+            // Слой Y = 5 (Выход дымохода над крышей)
             {
-                " 1   2 ",
-                " 1TTT2 ",
-                " 1TTT2 ",
-                " 1TTT2 ",
-                " 1TTT2 ",
-                " 1TTT2 ",
-                " 1TTT2 ",
-                " 1BTT2 ",
-                " 1TTT2 "
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "   C    ",
+                "        "
+            },
+            // Слой Y = 6 (Верхушка дымохода на улице)
+            {
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "        ",
+                "   C    ",
+                "        "
             }
         };
 
