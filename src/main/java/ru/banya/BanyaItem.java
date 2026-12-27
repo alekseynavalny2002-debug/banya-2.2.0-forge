@@ -53,10 +53,10 @@ public class BanyaItem extends Item {
     }
 
     private static boolean hasRoom(Level level, BlockPos origin, Direction forward) {
-        // Проверка места: 8 в ширину (right: -3..4), 7 в высоту (up: 0..6 с учётом трубы), 9 в глубину (depth: 0..8 с козырьком)
-        for (int right = -3; right <= 4; right++) {
+        // Проверка места: 7 в ширину (right: -3..3), 7 в высоту (up: 0..6 с учётом трубы), 8 в глубину (depth: 0..7 с козырьком)
+        for (int right = -3; right <= 3; right++) {
             for (int up = 0; up <= 6; up++) {
-                for (int depth = 0; depth <= 8; depth++) {
+                for (int depth = 0; depth <= 7; depth++) {
                     BlockPos pos = at(origin, forward, right, up, depth);
                     if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).canBeReplaced()) {
                         return false;
@@ -104,91 +104,84 @@ public class BanyaItem extends Item {
                 .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)
                 .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT));
 
-        // Слои снизу вверх: коробка 8x8 (depth 1..8) и высота 5 блоков (Y = 0..4) + выход трубы на Y = 5..6
+        // Слои снизу вверх: коробка 7x7 (depth 1..7) и высота 5 блоков (Y = 0..4) + выход трубы на Y = 5..6
         String[][] layers = {
-            // Слой Y = 0 (Основание 8x8 из каменного кирпича + ступенька у входа)
+            // Слой Y = 0 (Основание 7x7 из каменного кирпича + центральная ступенька у входа)
             {
-                "   EE   ",
-                "BBBBBBBB",
-                "BBBBBBBB",
-                "BBBBBBBB",
-                "BBBBBBBB",
-                "BBBBBBBB",
-                "BBBBBBBB",
-                "BBBBBBBB",
-                "BBBBBBBB"
+                "   E   ",
+                "BBBBBBB",
+                "BBBBBBB",
+                "BBBBBBB",
+                "BBBBBBB",
+                "BBBBBBB",
+                "BBBBBBB",
+                "BBBBBBB"
             },
-            // Слой Y = 1 (Стены, опоры, дверь, 2 полки по бокам, банная печка у дальней стены)
+            // Слой Y = 1 (Стены, опоры, дверь по центру, 2 полки по бокам, печка по центру у дальней стены)
             {
-                "  F  F  ",
-                "LWWdWWWL",
-                "WS    SW",
-                "WS    SW",
-                "WS    SW",
-                "WS    SW",
-                "W      W",
-                "W  P   W",
-                "LWWWWWWL"
+                "  F F  ",
+                "LWWdWWL",
+                "WS   SW",
+                "WS   SW",
+                "WS   SW",
+                "W     W",
+                "W  P  W",
+                "LWWWWWL"
             },
             // Слой Y = 2 (Стены, опоры, верх двери, 1 окно справа, начало дымохода прямо над печкой)
             {
-                "  F  F  ",
-                "LWWDWWWL",
-                "W      W",
-                "W      W",
-                "W      G",
-                "W      W",
-                "W      W",
-                "W  C   W",
-                "LWWWWWWL"
+                "  F F  ",
+                "LWWDWWL",
+                "W     W",
+                "W     G",
+                "W     W",
+                "W     W",
+                "W  C  W",
+                "LWWWWWL"
             },
-            // Слой Y = 3 (Верх стен, опоры, козырёк у двери, фонарик сверху, дымоход)
+            // Слой Y = 3 (Верх стен, опоры, козырёк над дверью, фонарик строго по центру, дымоход)
             {
-                "  VVVV  ",
-                "LWWWWWWL",
-                "W      W",
-                "W      W",
-                "W  I   W",
-                "W      W",
-                "W      W",
-                "W  C   W",
-                "LWWWWWWL"
+                "  VVV  ",
+                "LWWWWWL",
+                "W     W",
+                "W  I  W",
+                "W     W",
+                "W     W",
+                "W  C  W",
+                "LWWWWWL"
             },
-            // Слой Y = 4 (Крыша из тёмного дуба, сквозь которую проходит дымоход)
+            // Слой Y = 4 (Крыша 7x7 из тёмного дуба, сквозь которую проходит дымоход)
             {
-                "        ",
-                "RRRRRRRR",
-                "RrrrrrrR",
-                "RrrrrrrR",
-                "RrrrrrrR",
-                "RrrrrrrR",
-                "RrrrrrrR",
-                "RrrCrrrR",
-                "RRRRRRRR"
+                "       ",
+                "RRRRRRR",
+                "RrrrrrR",
+                "RrrrrrR",
+                "RrrrrrR",
+                "RrrrrrR",
+                "RrrCrrR",
+                "RRRRRRR"
             },
             // Слой Y = 5 (Выход дымохода над крышей)
             {
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "   C    ",
-                "        "
+                "       ",
+                "       ",
+                "       ",
+                "       ",
+                "       ",
+                "       ",
+                "   C   ",
+                "       "
             },
             // Слой Y = 6 (Верхушка дымохода на улице)
             {
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "        ",
-                "   C    ",
-                "        "
+                "       ",
+                "       ",
+                "       ",
+                "       ",
+                "       ",
+                "       ",
+                "   C   ",
+                "       "
             }
         };
 
