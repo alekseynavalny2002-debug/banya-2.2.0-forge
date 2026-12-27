@@ -15,15 +15,13 @@ import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Half;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
 
-/**
- * Builds a compact rectangular wooden sauna. The layout intentionally follows
- * the reference screenshots: stone-brick foundation, solid plank walls, one
- * small side window, a broad flat canopy roof and a straight masonry chimney.
- */
+import java.util.HashMap;
+import java.util.Map;
+
 public class BanyaItem extends Item {
     public BanyaItem(Properties properties) {
         super(properties);
@@ -50,149 +48,160 @@ public class BanyaItem extends Item {
         return InteractionResult.CONSUME;
     }
 
-    // right spans the front wall; depth runs from the entrance toward the back wall.
     private static BlockPos at(BlockPos origin, Direction forward, int right, int up, int depth) {
         return origin.relative(forward.getClockWise(), right).relative(forward, depth).above(up);
     }
 
     private static boolean hasRoom(Level level, BlockPos origin, Direction forward) {
-        // Complete bounding volume: 9 wide, 8 deep, 9 high (including chimney cap).
-        for (int right = -4; right <= 4; right++) {
-            for (int up = 0; up <= 8; up++) {
-                for (int depth = 0; depth <= 7; depth++) {
+        // Проверка зоны 7 в ширину (right от -3 до 3), 6 в высоту (up от 0 до 5), 9 в глубину (depth от 0 до 8)
+        for (int right = -3; right <= 3; right++) {
+            for (int up = 0; up <= 5; up++) {
+                for (int depth = 0; depth <= 8; depth++) {
                     BlockPos pos = at(origin, forward, right, up, depth);
-                    if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).canBeReplaced()) return false;
+                    if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).canBeReplaced()) {
+                        return false;
+                    }
                 }
             }
         }
         return true;
     }
 
-    private static void put(Level level, BlockPos pos, BlockState state) {
-        level.setBlock(pos, state, 3);
-    }
-
-    private static BlockState verticalLog() {
-        return Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState()
-                .setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
-    }
-
     private static void build(Level level, BlockPos origin, Direction forward) {
-        BlockState foundation = Blocks.STONE_BRICKS.defaultBlockState();
-        BlockState floor = Blocks.SPRUCE_PLANKS.defaultBlockState();
-        BlockState wall = Blocks.SPRUCE_PLANKS.defaultBlockState();
-        BlockState corner = verticalLog();
-        BlockState roofFill = Blocks.DARK_OAK_SLAB.defaultBlockState();
-        BlockState roofTrim = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        Direction leftDir = forward.getCounterClockWise();
+        Direction rightDir = forward.getClockWise();
 
-        // 1) Continuous stone-brick foundation under the whole cabin.
-        for (int right = -3; right <= 3; right++) {
-            for (int depth = 1; depth <= 6; depth++) {
-                put(level, at(origin, forward, right, 0, depth), foundation);
-                put(level, at(origin, forward, right, 1, depth), floor);
-            }
-        }
+        Map<Character, BlockState> palette = new HashMap<>();
+        palette.put(' ', Blocks.AIR.defaultBlockState());
+        palette.put('C', Blocks.COBBLESTONE.defaultBlockState());
+        palette.put('W', Blocks.SPRUCE_PLANKS.defaultBlockState());
+        palette.put('L', Blocks.SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y));
+        palette.put('F', Blocks.SPRUCE_FENCE.defaultBlockState());
+        palette.put('G', Blocks.GLASS_PANE.defaultBlockState());
+        palette.put('B', Blocks.BRICKS.defaultBlockState());
+        palette.put('O', Blocks.OAK_PLANKS.defaultBlockState());
 
-        // 2) Solid rectangular walls. Four stripped-log corner posts run up to the roof.
-        for (int up = 2; up <= 4; up++) {
-            for (int right = -3; right <= 3; right++) {
-                for (int depth = 1; depth <= 6; depth++) {
-                    boolean perimeter = Math.abs(right) == 3 || depth == 1 || depth == 6;
-                    if (!perimeter) continue;
-                    boolean isCorner = Math.abs(right) == 3 && (depth == 1 || depth == 6);
-                    BlockState state = isCorner ? corner : wall;
+        // Ваша печка из мода, повёрнутая лицом в центр парилки
+        palette.put('P', Banya.STOVE.get().defaultBlockState()
+                .setValue(StoveBlock.FACING, rightDir));
 
-                    // Centered entrance in the front wall.
-                    if (depth == 1 && right == 0 && (up == 2 || up == 3)) {
-                        state = Blocks.AIR.defaultBlockState();
-                    }
-                    // The single small 1x1 window is on the right side only.
-                    if (right == 3 && depth == 3 && up == 3) {
-                        state = Blocks.GLASS.defaultBlockState();
-                    }
-                    put(level, at(origin, forward, right, up, depth), state);
-                }
-            }
-        }
+        // Фонари под потолком
+        palette.put('I', Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
 
-        // Corner timber continues down the outside face, making the frame visible.
-        for (int up = 1; up <= 4; up++) {
-            for (int right : new int[]{-3, 3}) {
-                for (int depth : new int[]{1, 6}) {
-                    put(level, at(origin, forward, right, up, depth), corner);
-                }
-            }
-        }
+        // Скаты двускатной крыши
+        palette.put('1', Blocks.SPRUCE_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, rightDir)
+                .setValue(StairBlock.HALF, Half.BOTTOM));
+        palette.put('2', Blocks.SPRUCE_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, leftDir)
+                .setValue(StairBlock.HALF, Half.BOTTOM));
+        palette.put('T', Blocks.SPRUCE_SLAB.defaultBlockState());
 
-        // 3) Flat, continuous canopy roof with a wide overhang on every side.
-        // Inner roof is slab-thin; the outer ring is full dark-oak plank trim.
-        for (int right = -4; right <= 4; right++) {
-            for (int depth = 0; depth <= 7; depth++) {
-                boolean edge = Math.abs(right) == 4 || depth == 0 || depth == 7;
-                put(level, at(origin, forward, right, 5, depth), edge ? roofTrim : roofFill);
-            }
-        }
+        // Полки в парилке и ступенька на крыльцо
+        palette.put('S', Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, leftDir)
+                .setValue(StairBlock.HALF, Half.BOTTOM));
+        palette.put('E', Blocks.COBBLESTONE_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, forward)
+                .setValue(StairBlock.HALF, Half.BOTTOM));
 
-        // Extra fascia along the front and back edges gives the canopy a distinct visor.
-        for (int right = -4; right <= 4; right++) {
-            put(level, at(origin, forward, right, 4, 0),
-                    Blocks.DARK_OAK_STAIRS.defaultBlockState()
-                            .setValue(StairBlock.FACING, forward.getOpposite())
-                            .setValue(StairBlock.HALF, Half.TOP));
-            put(level, at(origin, forward, right, 4, 7),
-                    Blocks.DARK_OAK_STAIRS.defaultBlockState()
-                            .setValue(StairBlock.FACING, forward)
-                            .setValue(StairBlock.HALF, Half.TOP));
-        }
-
-        // Four slim spruce-fence posts support the roof overhang from the ground.
-        for (int right : new int[]{-4, 4}) {
-            for (int depth : new int[]{0, 7}) {
-                for (int up = 0; up <= 4; up++) {
-                    put(level, at(origin, forward, right, up, depth), Blocks.SPRUCE_FENCE.defaultBlockState());
-                }
-            }
-        }
-
-        // Simple entrance step, centered below the door.
-        put(level, at(origin, forward, 0, 0, 0),
-                Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, forward));
-
-        // 4) Spruce door, explicitly set as a correct two-block door.
-        BlockState door = Blocks.SPRUCE_DOOR.defaultBlockState()
+        // Входная и внутренняя двери
+        palette.put('d', Blocks.SPRUCE_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, forward)
-                .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT)
-                .setValue(DoorBlock.OPEN, false)
-                .setValue(DoorBlock.POWERED, false);
-        put(level, at(origin, forward, 0, 2, 1), door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
-        put(level, at(origin, forward, 0, 3, 1), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER)
+                .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT));
+        palette.put('D', Blocks.SPRUCE_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, forward)
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)
+                .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT));
 
-        // 5) Benches down both side walls, with simple wooden back rests.
-        for (int depth = 2; depth <= 5; depth++) {
-            put(level, at(origin, forward, -2, 2, depth), Blocks.SPRUCE_SLAB.defaultBlockState());
-            put(level, at(origin, forward, 2, 2, depth), Blocks.SPRUCE_SLAB.defaultBlockState());
-        }
+        // Слои снизу вверх (width = 7 [right: -3..3], height = 6 [up: 0..5], depth = 9 [depth: 0..8])
+        String[][] layers = {
+            // Слой Y = 0 (Фундамент и пол)
+            {
+                "   E   ",
+                " LFFFL ",
+                " LFFFL ",
+                "LCCCCCL",
+                "CCCCCCC",
+                "CCCCCCC",
+                "LCCCCCL",
+                "CCCCCCC",
+                "LCCCCCL"
+            },
+            // Слой Y = 1 (Стены, двери, печка и полки)
+            {
+                "       ",
+                " F   F ",
+                " F   F ",
+                "LWWdWWL",
+                "W     W",
+                "W     W",
+                "LWWdWWL",
+                "WP   SW",
+                "LWWWWWL"
+            },
+            // Слой Y = 2 (Стены, верх дверей, окна)
+            {
+                "       ",
+                "       ",
+                "       ",
+                "LWWDWWL",
+                "G     G",
+                "W     W",
+                "LWWDWWL",
+                "WB    W",
+                "LWWGWWL"
+            },
+            // Слой Y = 3 (Потолок и фонари)
+            {
+                "       ",
+                " LFFFL ",
+                " L   L ",
+                "LWWWWWL",
+                "W  I  W",
+                "W     W",
+                "LWWWWWL",
+                "WB I  W",
+                "LWWWWWL"
+            },
+            // Слой Y = 4 (Нижний ярус крыши)
+            {
+                "1     2",
+                "1OOOOO2",
+                "1OOOOO2",
+                "1OOOOO2",
+                "1OOOOO2",
+                "1OOOOO2",
+                "1OOOOO2",
+                "1BOOOO2",
+                "1OOOOO2"
+            },
+            // Слой Y = 5 (Верхний ярус крыши, конёк и труба)
+            {
+                " 1   2 ",
+                " 1TTT2 ",
+                " 1TTT2 ",
+                " 1TTT2 ",
+                " 1TTT2 ",
+                " 1TTT2 ",
+                " 1TTT2 ",
+                " 1BTT2 ",
+                " 1TTT2 "
+            }
+        };
 
-        // Hanging lantern under the roof, near the middle of the room.
-        put(level, at(origin, forward, 0, 4, 3),
-                Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-
-        // 6) Stove centered against the back wall. The stone-brick chimney rises
-        // directly from the stove, passes through the roof and ends above it.
-        int stoveRight = 0;
-        int stoveDepth = 5;
-        put(level, at(origin, forward, stoveRight, 2, stoveDepth),
-                Banya.STOVE.get().defaultBlockState().setValue(StoveBlock.FACING, forward.getOpposite()));
-
-        for (int up = 3; up <= 7; up++) {
-            put(level, at(origin, forward, stoveRight, up, stoveDepth), foundation);
-        }
-
-        // Stone cap around the smoke outlet, like the reference chimney crown.
-        for (int right = -1; right <= 1; right++) {
-            for (int depth = 4; depth <= 6; depth++) {
-                if (right == 0 && depth == stoveDepth) continue;
-                put(level, at(origin, forward, right, 8, depth), Blocks.STONE_BRICK_SLAB.defaultBlockState());
+        for (int y = 0; y < layers.length; y++) {
+            for (int depth = 0; depth < layers[y].length; depth++) {
+                String row = layers[y][depth];
+                for (int x = 0; x < row.length(); x++) {
+                    char key = row.charAt(x);
+                    BlockState state = palette.get(key);
+                    if (state != null) {
+                        int right = x - 3;
+                        level.setBlock(at(origin, forward, right, y, depth), state, 3);
+                    }
+                }
             }
         }
     }
